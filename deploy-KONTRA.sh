@@ -6,11 +6,9 @@
 # Device table is carried in this script (see DEVICES below), not sourced from
 # anywhere, so this file stands on its own.
 #
-# IMPORTANT - what each device can take:
-#   Zynthian   CLAP host  -> gets KONTRA.clap
-#   pi-Stomp   LV2 only   -> gets the standalone app only; KONTRA has no LV2
-#                            target, so nothing loads in MOD-UI
-#   dev Pi 5   local      -> CLAP into ~/.clap for testing with jalv/carla etc.
+# The Zynthian is the only device: it hosts CLAP, and gets KONTRA.clap.
+# The pi-Stomp and the PiPedal host LV2 only and KONTRA has no LV2 target,
+# so neither is a device here. The dev Pi 5 is the build machine.
 #
 # Run with -? for all options and the full path table.
 
@@ -28,13 +26,11 @@ SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=6 -o StrictHostKeyChecking=accept-n
 
 # name|host|clap_dir|standalone_dir|formats
 DEVICES=(
-    "local|-|${HOME}/.clap|${HOME}/bin|clap,standalone"
     "zynthian|root@zynthian.local|/usr/local/lib/clap|/usr/local/bin|clap,standalone"
-    "pistomp|pistomp@pistomp.local|-|/home/pistomp/bin|standalone"
 )
 
 # Devices deployed to when no device arguments are given.
-DEFAULT_DEVICES="local zynthian pistomp"
+DEFAULT_DEVICES="zynthian"
 
 DRY_RUN=0
 WANT_DEVICES=""
@@ -91,25 +87,18 @@ usage() {
     cat <<EOF
 ${C_BOLD}deploy-${REPO_NAME}.sh${C_RESET} - deploy KONTRA to the Pi devices
 
-  Run with no arguments to deploy to every device this repo supports:
-  ${DEFAULT_DEVICES}. A device that cannot be reached is skipped, the rest
-  still run, and the script exits non-zero so a failed device is never silent.
+  Run with no arguments to deploy to the Zynthian, the only device that can
+  run KONTRA. If it cannot be reached it is skipped and the script exits
+  non-zero, so a failed deploy is never silent.
 
 ${C_BOLD}OPTIONS${C_RESET}
   -?, -h, --help    This help and the path table below.
-  local             Deploy to the dev Pi 5 itself (no ssh).
-  zynthian          Deploy to the Zynthian.
-  pistomp           Deploy to the pi-Stomp.
-  --standalone      Also copy the standalone application where supported.
+  zynthian          Deploy to the Zynthian. This is the default and the
+                    only device, so plain './deploy-${REPO_NAME}.sh' does it.
+  --standalone      Also copy the standalone application.
   --dry-run         Show what would be copied, copy nothing.
 
-  Device names can be combined:  ./deploy-${REPO_NAME}.sh zynthian local
-
 ${C_BOLD}WHAT GOES WHERE${C_RESET}
-
-  ${C_BOLD}dev Pi 5${C_RESET} (this machine, no ssh)
-    CLAP plugin      ${HOME}/.clap/KONTRA.clap
-    standalone app   ${HOME}/bin/kontra-standalone
 
   ${C_BOLD}Zynthian${C_RESET} (root@zynthian.local)
     CLAP plugin      /usr/local/lib/clap/KONTRA.clap
@@ -117,15 +106,13 @@ ${C_BOLD}WHAT GOES WHERE${C_RESET}
     (LV2 plugins on this device live in /zynthian/zynthian-plugins/lv2,
      but KONTRA produces no LV2 - nothing is written there.)
 
-  ${C_BOLD}pi-Stomp${C_RESET} (pistomp@pistomp.local)
-    standalone app   /home/pistomp/bin/kontra-standalone
-    (LV2 plugins live in /home/pistomp/.lv2 and neural/IR files in
-     /home/pistomp/data/user-files. KONTRA writes to neither: MOD-UI hosts
-     LV2 only and KONTRA has no LV2 target, so nothing will appear in the
-     MOD-UI plugin list. The standalone is a JACK client you start yourself.)
+${C_BOLD}NOT DEVICES FOR THIS REPO${C_RESET}
+  pi-Stomp (pistomp@pistomp.local) and PiPedal (pipedal@pipedal.local) both
+  host LV2 only. KONTRA has no LV2 target, so nothing it builds would ever
+  show up in MOD-UI or PiPedal. Add them to DEVICES above if that changes.
 
-  ${C_BOLD}PiPedal${C_RESET} (pipedal@pipedal.local) - not a target
-    LV2 only, and a Pi 4. Add it here if an LV2 build ever exists.
+  The dev Pi 5 is the build machine, not a deploy target. Test locally
+  straight out of target/bundles/${TARGET_PI5}/.
 
 ${C_BOLD}WHY NO LV2${C_RESET}
   moose removed its LV2 backend in 7.0.0; KONTRA pins moose 7.2.1. The old
@@ -143,8 +130,9 @@ while [ $# -gt 0 ]; do
         "-?"|-h|--help) usage; exit 0 ;;
         --standalone)   WANT_STANDALONE=1 ;;
         --dry-run)      DRY_RUN=1 ;;
-        local|zynthian|pistomp) WANT_DEVICES="$WANT_DEVICES $1" ;;
-        pipedal)        die "PiPedal is not a target for KONTRA - see -?" ;;
+        zynthian)        WANT_DEVICES="$WANT_DEVICES $1" ;;
+        local)           die "the dev Pi 5 is not a deploy target - build output stays in target/" ;;
+        pistomp|pipedal) die "$1 hosts LV2 only and KONTRA has no LV2 target - see -?" ;;
         *)              die "unknown option: $1  (try -?)" ;;
     esac
     shift
