@@ -87,19 +87,26 @@ run_tracked() {
     info "logging to ${log/#$REPO_DIR\//}"
     progress_bar 0 "$total"
 
+    # errexit must be off across this pipeline: if the command fails, the
+    # left-hand subshell would otherwise abort before writing its status and
+    # the whole script would die here without reporting anything.
+    local had_errexit=0
+    case $- in *e*) had_errexit=1 ;; esac
+    set +e
     {
         "$@" 2>&1
         echo "__BUILD_EXIT:$?" >"$status_file"
     } | while IFS= read -r line; do
             printf '%s\n' "$line" >>"$log"
-            case "$line" in
-                "   Compiling "*|"    Building "*|"   Fresh "*)
+            case "${line#"${line%%[![:space:]]*}"}" in
+                Compiling\ *|Building\ *|Fresh\ *|Installing\ *)
                     done=$(( done + 1 ))
                     progress_bar "$done" "$total"
                     echo "$done" >"$STATE_DIR/$key.running"
                     ;;
             esac
         done
+    [ "$had_errexit" -eq 1 ] && set -e
 
     local exit_code=1
     if [ -r "$status_file" ]; then
@@ -237,24 +244,27 @@ fi
 moose_flags=()
 for f in $FORMATS; do moose_flags+=( "--$f" ); done
 
+# cargo-moose rejects any flag it does not know, and it has no --jobs.
+# Parallelism and LTO therefore go through the environment, which it passes
+# down to the cargo it invokes.
+export CARGO_BUILD_JOBS="$JOBS"
+export CARGO_PROFILE_RELEASE_LTO="$LTO"
+
 step "Building bundles: $FORMATS"
 info "this is the long part - several hundred crates on first run"
-CARGO_PROFILE_RELEASE_LTO="$LTO" \
 run_tracked "bundles-$(echo "$FORMATS" | tr ' ' '-')" "$LOG_DIR/bundles.log" \
     cargo moose build "${moose_flags[@]}" \
         -p kontra-plugin \
         --target "$TARGET_PI5" \
-        --target-cpu baseline \
-        --jobs "$JOBS"
+        --target-cpu baseline
 ok "bundles built"
 
 if [ "$DO_STANDALONE" -eq 1 ]; then
     step "Building standalone application"
-    CARGO_PROFILE_RELEASE_LTO="$LTO" \
     run_tracked "standalone" "$LOG_DIR/standalone.log" \
         cargo build --release --locked \
             -p kontra-plugin --features standalone --bin kontra-standalone \
-            --target "$TARGET_PI5" --jobs "$JOBS"
+            --target "$TARGET_PI5"
     ok "standalone built"
 fi
 
