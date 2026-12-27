@@ -23,3 +23,7 @@ __pycache__/
 /docs/PARITY.html
 /docs/parity/attribution.tsv
 /docs/parity/flagged-claims.tsv
+
+# build/deploy script artifacts
+build-logs/
+.build-state/
