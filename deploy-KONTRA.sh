@@ -103,7 +103,7 @@ ${C_BOLD}WHAT GOES WHERE${C_RESET}
   ${C_BOLD}Zynthian${C_RESET} (root@zynthian.local)
     CLAP plugin      /usr/local/lib/clap/KONTRA.clap
     standalone app   /usr/local/bin/kontra-standalone
-    (LV2 plugins on this device live in /zynthian/zynthian-plugins/lv2,
+    (LV2 plugins on this device live in /usr/local/lib/lv2,
      but KONTRA produces no LV2 - nothing is written there.)
 
 ${C_BOLD}NOT DEVICES FOR THIS REPO${C_RESET}
